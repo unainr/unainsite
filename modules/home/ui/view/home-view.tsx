@@ -6,6 +6,7 @@ import GlassHero from "../components/glassfold";
 import { ProjectWrapper } from "../components/project-wrapper";
 import TechStackIcons from "../components/teach-icons";
 import Testimonials from "../components/testimonials";
+import ShippedWork from "../components/testimonials";
 
 export const HomeView = () => {
 	return (
@@ -33,7 +34,7 @@ export const HomeView = () => {
 
 			<TemplatesCard startCount={0} endCount={3} />
 
-			<Testimonials />
+			<ShippedWork />
 		</>
 	);
 };
