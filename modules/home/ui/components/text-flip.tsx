@@ -1,3 +1,4 @@
+'use client'
 import { words } from '@/constants'
 import { AnimatePresence, motion } from 'motion/react'
 import React from 'react'

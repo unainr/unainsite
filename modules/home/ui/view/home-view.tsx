@@ -1,11 +1,11 @@
 import AgentBentoGrid from "@/modules/home/ui/components/agent-bento-grid";
 import { Pricing } from "@/modules/pricing/ui/components/pricing";
 import TemplatesCard from "@/modules/templates/ui/components/templates-card";
+
 import Features from "../components/features";
 import GlassHero from "../components/glassfold";
 import { ProjectWrapper } from "../components/project-wrapper";
 import TechStackIcons from "../components/teach-icons";
-import Testimonials from "../components/testimonials";
 import ShippedWork from "../components/testimonials";
 
 export const HomeView = () => {
