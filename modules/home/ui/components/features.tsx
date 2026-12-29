@@ -1,27 +1,63 @@
 "use client";
 
-import { useRef, type MouseEvent, type RefObject } from "react";
-import { Settings2, Sparkles, Zap, type LucideIcon } from "lucide-react";
+import { useRef, type PointerEvent, type ReactNode } from "react";
+import { Settings2, Sparkles, Zap, ArrowUp, type LucideIcon } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import {
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  type Variants,
-} from "motion/react";
 
 gsap.registerPlugin(ScrollTrigger, useGSAP);
 
-/* -------------------------------------------------------------------------- */
-/* Data                                                                       */
-/* -------------------------------------------------------------------------- */
+/* Small previews, built only from theme colors */
+
+function CustomizePreview() {
+  return (
+    <div className="flex items-center gap-3">
+      {["bg-blue-600", "bg-blue-500", "bg-cyan-500", "bg-muted"].map(
+        (color, i) => (
+          <span
+            key={color}
+            className={`size-10 rounded-full border border-border ${color} ${
+              i === 0 ? "ring-2 ring-blue-500 ring-offset-4 ring-offset-card" : ""
+            }`}
+          />
+        ),
+      )}
+    </div>
+  );
+}
+
+function ControlPreview() {
+  return (
+    <div className="w-full max-w-52 space-y-4">
+      {["w-4/5", "w-1/2", "w-2/3"].map((width) => (
+        <div key={width} className="h-1 rounded-full bg-muted">
+          <div className={`relative h-full rounded-full bg-linear-to-r from-blue-500 to-cyan-500 ${width}`}>
+            <span className="absolute -right-1.5 -top-1 size-3 rounded-full border-2 border-blue-500 bg-card" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AiPreview() {
+  return (
+    <div className="flex w-full max-w-56 items-center gap-3 rounded-full border border-border bg-background py-1.5 pl-4 pr-1.5 shadow-sm">
+      <Sparkles className="size-4 shrink-0 text-blue-500" />
+      <span className="h-1.5 flex-1 rounded-full bg-muted" />
+      <span className="flex size-8 items-center justify-center rounded-full bg-blue-600 text-white">
+        <ArrowUp className="size-4" />
+      </span>
+    </div>
+  );
+}
 
 type Feature = {
   icon: LucideIcon;
   title: string;
   description: string;
+  preview: ReactNode;
 };
 
 const FEATURES: Feature[] = [
@@ -30,207 +66,96 @@ const FEATURES: Feature[] = [
     title: "Fully Customizable",
     description:
       "Adapt workflows, branding, and AI capabilities to match your exact business needs.",
+    preview: <CustomizePreview />,
   },
   {
     icon: Settings2,
     title: "Total Control",
     description:
       "Easily manage every detail—from design to automation—without technical complexity.",
+    preview: <ControlPreview />,
   },
   {
     icon: Sparkles,
     title: "AI-Powered",
     description:
       "Boost productivity with intelligent features built on the latest generative AI technology.",
+    preview: <AiPreview />,
   },
 ];
 
-/* -------------------------------------------------------------------------- */
-/* Motion variants (hover)                                                    */
-/* -------------------------------------------------------------------------- */
-
-const cardVariants: Variants = {
-  rest: { y: 0 },
-  hover: { y: -6, transition: { type: "spring", stiffness: 300, damping: 24 } },
-};
-
-const iconTileVariants: Variants = {
-  rest: { scale: 1, rotate: 0 },
-  hover: {
-    scale: 1.1,
-    rotate: -6,
-    transition: { type: "spring", stiffness: 350, damping: 16 },
-  },
-};
-
-const accentLineVariants: Variants = {
-  rest: { scaleX: 0 },
-  hover: { scaleX: 1, transition: { duration: 0.45, ease: "easeOut" } },
-};
-
-const watermarkVariants: Variants = {
-  rest: { rotate: 0, scale: 1 },
-  hover: { rotate: 8, scale: 1.08, transition: { duration: 0.6, ease: "easeOut" } },
-};
-
-/* -------------------------------------------------------------------------- */
-/* Scroll animation (GSAP + ScrollTrigger)                                    */
-/* -------------------------------------------------------------------------- */
-
-function useFeaturesReveal(scope: RefObject<HTMLElement | null>) {
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        const q = gsap.utils.selector(scope);
-
-        // 1. Heading + paragraph fade up once when they enter the screen
-        gsap.from(".reveal-header", {
-          y: 28,
-          opacity: 0,
-          duration: 0.9,
-          ease: "power3.out",
-          stagger: 0.14,
-          scrollTrigger: { trigger: ".reveal-header", start: "top 88%", once: true },
-        });
-
-        // 2. Cards rise in one after another
-        gsap.from(".reveal-card", {
-          y: 48,
-          opacity: 0,
-          duration: 0.9,
-          ease: "power3.out",
-          stagger: 0.15,
-          scrollTrigger: { trigger: ".features-grid", start: "top 85%", once: true },
-        });
-
-        // 3. Big faint icons drift slowly as you scroll (tied to scroll position)
-        q(".card-watermark").forEach((el) => {
-          gsap.fromTo(
-            el,
-            { yPercent: -20 },
-            {
-              yPercent: 20,
-              ease: "none",
-              scrollTrigger: {
-                trigger: el.closest(".reveal-card"),
-                start: "top bottom",
-                end: "bottom top",
-                scrub: true,
-              },
-            },
-          );
-        });
-      });
-
-      return () => mm.revert();
-    },
-    { scope },
-  );
+// Moves the soft light with the cursor, without re-rendering React
+function moveLight(e: PointerEvent<HTMLElement>) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty("--x", `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty("--y", `${e.clientY - rect.top}px`);
 }
-
-/* -------------------------------------------------------------------------- */
-/* Components                                                                 */
-/* -------------------------------------------------------------------------- */
-
-function FeatureCard({ icon: Icon, title, description }: Feature) {
-  const x = useMotionValue(-300);
-  const y = useMotionValue(-300);
-
-  const spotlight = useMotionTemplate`radial-gradient(300px circle at ${x}px ${y}px, rgba(59,130,246,0.12), transparent 70%)`;
-
-  const handleMove = (e: MouseEvent<HTMLElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    x.set(e.clientX - rect.left);
-    y.set(e.clientY - rect.top);
-  };
-
-  return (
-    <div className="reveal-card h-full">
-      <motion.article
-        initial="rest"
-        whileHover="hover"
-        variants={cardVariants}
-        onMouseMove={handleMove}
-        className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card p-8 shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-blue-500/40 hover:shadow-xl hover:shadow-blue-500/10"
-      >
-        {/* cursor spotlight */}
-        <motion.div
-          aria-hidden
-          style={{ background: spotlight }}
-          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-        />
-
-        {/* large faint icon in the corner */}
-        <div
-          aria-hidden
-          className="card-watermark pointer-events-none absolute -right-6 -top-6"
-        >
-          <motion.div variants={watermarkVariants}>
-            <Icon className="size-36 text-foreground/5" strokeWidth={1} />
-          </motion.div>
-        </div>
-
-        {/* icon tile */}
-        <motion.div
-          variants={iconTileVariants}
-          className="relative flex size-12 items-center justify-center rounded-xl bg-linear-to-br from-blue-500 to-cyan-500 text-white shadow-lg shadow-blue-500/30"
-        >
-          <Icon className="size-6" aria-hidden />
-        </motion.div>
-
-        <h3 className="relative mt-6 text-xl font-semibold tracking-tight text-foreground">
-          {title}
-        </h3>
-        <p className="relative mt-2 text-sm leading-relaxed text-muted-foreground">
-          {description}
-        </p>
-
-        {/* accent line that draws in on hover */}
-        <motion.span
-          aria-hidden
-          variants={accentLineVariants}
-          className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-linear-to-r from-blue-500 to-cyan-500"
-        />
-      </motion.article>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Main                                                                       */
-/* -------------------------------------------------------------------------- */
 
 export default function Features() {
   const sectionRef = useRef<HTMLElement>(null);
-  useFeaturesReveal(sectionRef);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      mm.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".reveal", {
+          y: 24,
+          autoAlpha: 0,
+          duration: 0.8,
+          ease: "power3.out",
+          stagger: 0.1,
+          scrollTrigger: { trigger: sectionRef.current, start: "top 75%", once: true },
+        });
+      });
+    },
+    { scope: sectionRef },
+  );
 
   return (
-    <section ref={sectionRef} className="relative isolate py-16 md:py-32">
-      {/* soft blue light behind the heading */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 top-0 -z-10 h-80 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(59,130,246,0.12),transparent)]"
-      />
-
-      <div className="mx-auto max-w-5xl px-6">
+    <section ref={sectionRef} className="py-20 md:py-32">
+      <div className="mx-auto max-w-6xl px-6">
         <header className="text-center">
-          <h2 className="reveal-header my-4 text-5xl font-bold uppercase tracking-tighter">
+          <h2 className="reveal my-4 text-4xl font-bold uppercase tracking-tighter text-foreground md:text-5xl">
             AI Features That{" "}
             <span className="bg-linear-to-r from-blue-500 to-cyan-500 bg-clip-text italic text-transparent">
               Drive Growth
             </span>
           </h2>
-          <p className="reveal-header mx-auto mt-4 max-w-xl text-pretty text-muted-foreground">
-            Customizable, secure, and built with the latest tech—so you can
-            focus on results, not complexity.
+          <p className="reveal mx-auto mt-4 max-w-xl text-pretty text-muted-foreground">
+            Customizable, secure, and built with the latest tech—so you can focus
+            on results, not complexity.
           </p>
         </header>
 
-        <div className="features-grid mx-auto mt-12 grid max-w-sm gap-6 md:mt-16 md:max-w-none md:grid-cols-3">
-          {FEATURES.map((feature) => (
-            <FeatureCard key={feature.title} {...feature} />
+        <div className="reveal mt-14 grid divide-y divide-border overflow-hidden rounded-3xl border border-blue-500/20 bg-card  md:grid-cols-3 md:divide-x md:divide-y-0">
+          {FEATURES.map(({ icon: Icon, title, description, preview }) => (
+            <article
+              key={title}
+              onPointerMove={moveLight}
+              className="group relative flex flex-col"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(320px_circle_at_var(--x)_var(--y),color-mix(in_oklab,var(--color-blue-500)_12%,transparent),transparent_70%)] opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+              />
+              <div
+                aria-hidden
+                className="relative flex h-48 items-center justify-center px-8"
+              >
+                <div className="flex w-full justify-center transition-transform duration-500 ease-out motion-safe:group-hover:-translate-y-1">
+                  {preview}
+                </div>
+              </div>
+              <div className="relative p-8 pt-0">
+                <h3 className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-card-foreground">
+                  <Icon className="size-5 text-blue-500" aria-hidden />
+                  {title}
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  {description}
+                </p>
+              </div>
+            </article>
           ))}
         </div>
       </div>

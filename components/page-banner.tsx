@@ -3,6 +3,10 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import ParticleRays from "./page-background-rays";
+
+
+
 
 interface PageHeroProps {
     title: string;
@@ -11,15 +15,14 @@ interface PageHeroProps {
 
 export default function PageBanner({ title, breadcrumbs }: PageHeroProps) {
     return (
-        <div className="relative h-[40vh] min-h-75 flex items-center justify-center overflow-hidden bg-zinc-900">
-            {/* Background Image with Overlay */}
-            <div
-                className="absolute inset-0 bg-cover bg-center"
-                style={{
-                    backgroundImage:
-                        "url('/banner.jpg')",
-                }}>
-                <div className="absolute inset-0 bg-black/60" />
+        <div className="relative h-[40vh] min-h-75 flex items-center justify-center overflow-hidden">
+            {/* Animated blue rays */}
+            <div className="absolute inset-0">
+                <ParticleRays
+                    color="#3b82f6"
+                    particleColor="#67e8f9"
+                    particleCount={7000} // lower than the default 16500, for speed
+                />
             </div>
 
             {/* Content */}
@@ -28,25 +31,26 @@ export default function PageBanner({ title, breadcrumbs }: PageHeroProps) {
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.5 }}
-                    className="text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-6">
+                    className="text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-6 [text-shadow:0_2px_16px_rgba(0,0,0,0.6)]">
                     {title}
                 </motion.h1>
 
                 {/* Breadcrumb */}
                 <motion.nav
+                    aria-label="Breadcrumb"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ duration: 0.5, delay: 0.2 }}
-                    className="flex items-center justify-center gap-2 text-sm text-white/80">
+                    className="flex items-center justify-center gap-2 text-sm">
                     {breadcrumbs.map((crumb, index) => (
                         <div key={index} className="flex items-center gap-2">
                             {index > 0 && <ChevronRight className="w-4 h-4" />}
                             {index === breadcrumbs.length - 1 ? (
-                                <span className="text-white font-medium">{crumb.label}</span>
+                                <span className=" font-medium">{crumb.label}</span>
                             ) : (
                                 <Link
                                     href={crumb.href}
-                                    className="hover:text-white transition-colors">
+                                    className=" transition-colors">
                                     {crumb.label}
                                 </Link>
                             )}

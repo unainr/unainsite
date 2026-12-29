@@ -1,17 +1,18 @@
 import AgentBentoGrid from "@/modules/home/ui/components/agent-bento-grid";
 import { Pricing } from "@/modules/pricing/ui/components/pricing";
 import TemplatesCard from "@/modules/templates/ui/components/templates-card";
-
 import Features from "../components/features";
-import GlassHero from "../components/glassfold";
 import { ProjectWrapper } from "../components/project-wrapper";
 import TechStackIcons from "../components/teach-icons";
 import ShippedWork from "../components/testimonials";
+import HeroSection from "../components/herosection";
+
+
 
 export const HomeView = () => {
 	return (
 		<>
-			<GlassHero />
+			<HeroSection />
 			<Features />
 			<div className="text-center">
 				<div className="my-4 tracking-tighter uppercase text-5xl font-bold">
@@ -26,7 +27,6 @@ export const HomeView = () => {
 					across different industries and technologies.
 				</p>
 			</div>
-
 			<ProjectWrapper count={6} startCount={0} />
 			<AgentBentoGrid className="my-10 " />
 			<TechStackIcons />
