@@ -1,585 +1,255 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "motion/react";
-import {
-  Brain,
-  Database,
-  TerminalWindow,
-  Code,
-  FileText,
-  SlackLogo,
-  NotionLogo,
-  Globe,
-  Sparkle,
-  Play,
-  GitBranch,
-  Flag,
-  ShieldCheck,
-  ChatCircle,
-  CircleNotch,
-} from "@phosphor-icons/react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useInView, useReducedMotion } from "motion/react";
+import { Brain, Flag, GitBranch, Globe, Play, ShieldCheck, SquareTerminal, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Sparkles } from "lucide-react";
 
-/* ──────────────────────────────────────────────────────
-   Cards below map 1:1 to real shipped features:
-   - Workflow Nodes      → seerforge's Start/Agent/Condition/HTTP/End graph
-   - Live Canvas         → seerforge's real-time multiplayer cursors
-   - Test-in-Canvas Chat → seerforge's live test panel with tool calls
-   - Tenant Isolation    → seerforge's org-scoped, fail-closed data model
-   - RAG Retrieval       → your retrieval-augmented chatbot project
-   Swap the placeholder names/numbers for your real ones before shipping.
-────────────────────────────────────────────────────── */
+// One shared timer: it runs only while the card is on screen
+function useTick(length: number, ms: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const visible = useInView(ref);
+  const reduce = useReducedMotion();
+  const [tick, setTick] = useState(0);
 
-interface FeatCardProps {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-  className?: string;
+  useEffect(() => {
+    if (!visible || reduce) return;
+    const id = setInterval(() => setTick((t) => (t + 1) % length), ms);
+    return () => clearInterval(id);
+  }, [visible, reduce, length, ms]);
+
+  return { ref, tick, reduce };
 }
 
-export function FeatCard({ title, description, children, className = "" }: FeatCardProps) {
+const SHADOW =
+  "shadow-[0_2px_5px_-1px_rgba(50,50,93,0.12),0_12px_28px_-8px_rgba(50,50,93,0.18)] dark:shadow-none";
+const PANEL = `rounded-xl border border-border/60 bg-card ${SHADOW}`;
+
+export function FeatCard({ title, description, children, className }: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+    <article
       className={cn(
-        "group relative flex flex-col gap-2 overflow-hidden rounded-2xl p-4",
-        "bg-card border border-border shadow-sm",
-        "hover:shadow-xl hover:-translate-y-1 hover:border-foreground/20",
-        "transition-all duration-300 ease-out",
-        className
-      )}
-    >
-      <div className="z-10 flex flex-col gap-1.5">
-        <h3 className="font-semibold text-foreground text-sm tracking-tight">{title}</h3>
-        <p className="text-muted-foreground text-xs leading-relaxed max-w-[90%]">{description}</p>
-      </div>
-      <div className="relative mt-2 flex-1 w-full rounded-[14px] overflow-hidden border border-border/50 bg-background/50">
+        "flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-2 transition-transform duration-300 hover:border-blue-500/40 motion-safe:hover:-translate-y-1",
+        SHADOW,
+        className,
+      )}>
+      <div aria-hidden className="relative h-60 overflow-hidden rounded-xl bg-slate-50 dark:bg-white/3">
         {children}
       </div>
-    </motion.div>
+      <div className="px-5 pb-5 pt-6">
+        <h3 className="text-lg font-semibold tracking-tight text-card-foreground">{title}</h3>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+    </article>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Card1 – Agent Workflow Graph
-   Start → Agent → Condition → HTTP Request / End
-   (matches seerforge's real six node types)
-   ───────────────────────────────────────────── */
-
-type ActiveStep = "start" | "agent" | "condition" | "http" | "end";
-
-const VW = 320;
-const VH = 240;
-
-interface NodeConfig {
-  id: string;
-  x: number;
-  y: number;
-  icon: any;
-  label: string;
-}
-
-const NODES: NodeConfig[] = [
-  { id: "start", x: 50, y: 120, icon: Play, label: "START" },
-  { id: "agent", x: 125, y: 120, icon: Brain, label: "AGENT" },
-  { id: "condition", x: 200, y: 120, icon: GitBranch, label: "CONDITION" },
-  { id: "http", x: 280, y: 50, icon: Globe, label: "HTTP" },
-  { id: "end", x: 280, y: 190, icon: Flag, label: "END" },
+/* Workflow graph: positions are percentages of the preview */
+const NODES: { label: string; icon: LucideIcon; x: number; y: number }[] = [
+  { label: "Start", icon: Play, x: 10, y: 50 },
+  { label: "Agent", icon: Brain, x: 34, y: 50 },
+  { label: "Condition", icon: GitBranch, x: 60, y: 50 },
+  { label: "HTTP", icon: Globe, x: 87, y: 24 },
+  { label: "End", icon: Flag, x: 87, y: 76 },
 ];
-
-const PATHS = [
-  { id: "start-agent", d: "M 78 120 L 97 120", activeSteps: ["agent"], color: "text-cyan-500 dark:text-cyan-400" },
-  { id: "agent-condition", d: "M 153 120 L 172 120", activeSteps: ["condition"], color: "text-blue-500 dark:text-blue-400" },
-  { id: "condition-http", d: "M 200 92 L 200 50 L 252 50", activeSteps: ["http"], color: "text-cyan-500 dark:text-cyan-400" },
-  { id: "condition-end", d: "M 200 148 L 200 190 L 252 190", activeSteps: ["end"], color: "text-blue-500 dark:text-blue-400" },
+const WIRES = [
+  "M10 50 H34",
+  "M34 50 H60",
+  "M60 50 C74 50 72 24 87 24",
+  "M60 50 C74 50 72 76 87 76",
 ];
-
-const NODE_COLORS: Record<string, { buttonBg: string; buttonBorder: string }> = {
-  start: { buttonBg: "bg-linear-to-b from-cyan-400 to-cyan-600", buttonBorder: "border-cyan-600" },
-  agent: { buttonBg: "bg-linear-to-b from-blue-500 to-cyan-500", buttonBorder: "border-blue-600" },
-  condition: { buttonBg: "bg-linear-to-b from-blue-400 to-blue-600", buttonBorder: "border-blue-600" },
-  http: { buttonBg: "bg-linear-to-b from-cyan-400 to-cyan-600", buttonBorder: "border-cyan-600" },
-  end: { buttonBg: "bg-linear-to-b from-blue-400 to-blue-600", buttonBorder: "border-blue-600" },
-};
 
 export function WorkflowNodesCard() {
-  const [step, setStep] = useState<ActiveStep>("start");
-
-  useEffect(() => {
-    const steps: ActiveStep[] = ["start", "agent", "condition", "http", "end"];
-    let idx = 0;
-    const interval = setInterval(() => {
-      idx = (idx + 1) % steps.length;
-      setStep(steps[idx]);
-    }, 1600);
-    return () => clearInterval(interval);
-  }, []);
-
-  const isNodeActive = (nodeId: string) => nodeId === step;
-
+  const { ref, tick } = useTick(NODES.length, 1600);
   return (
-    <div className="w-full h-full relative overflow-hidden select-none bg-muted/30 rounded-xl flex items-center justify-center p-2">
-      <svg className="absolute inset-0 w-full h-full" aria-hidden>
-        <defs>
-          <pattern id="wf-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.5" r="0.75" fill="currentColor" className="text-border/60" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#wf-grid)" />
+    <div ref={ref} className="relative h-full">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" fill="none" className="absolute inset-0 size-full">
+        {WIRES.map((d, i) => (
+          <path
+            key={d}
+            d={d}
+            vectorEffect="non-scaling-stroke"
+            strokeWidth={tick === i + 1 ? 2.5 : 1.5}
+            className={tick === i + 1 ? "stroke-blue-500" : "stroke-muted-foreground/30"}
+          />
+        ))}
       </svg>
-
-      <svg
-        className="absolute inset-0 w-full h-full"
-        viewBox={`0 0 ${VW} ${VH}`}
-        preserveAspectRatio="xMidYMid meet"
-        aria-hidden
-      >
-        <path d="M 78 120 L 97 120" fill="none" stroke="currentColor" className="text-border/80" strokeWidth="1" />
-        <path d="M 153 120 L 172 120" fill="none" stroke="currentColor" className="text-border/80" strokeWidth="1" />
-        <path d="M 200 92 L 200 50 L 252 50" fill="none" stroke="currentColor" className="text-border/80" strokeWidth="1" />
-        <path d="M 200 148 L 200 190 L 252 190" fill="none" stroke="currentColor" className="text-border/80" strokeWidth="1" />
-
-        {PATHS.map((p) => {
-          const isActive = p.activeSteps.includes(step);
-          if (!isActive) return null;
-          return (
-            <g key={p.id}>
-              <motion.path
-                d={p.d} fill="none" stroke="currentColor" className={p.color}
-                strokeWidth="3.5" strokeOpacity="0.2"
-                initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-                transition={{ duration: 0.6, ease: "easeInOut" }}
-              />
-              <motion.path
-                d={p.d} fill="none" stroke="currentColor" className={p.color}
-                strokeWidth="1.5"
-                initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
-                transition={{ duration: 0.6, ease: "easeInOut" }}
-              />
-            </g>
-          );
-        })}
-
-        {NODES.map((node) => {
-          const isActive = isNodeActive(node.id);
-          const c = NODE_COLORS[node.id];
-          const w = 56, h = 56;
-          return (
-            <foreignObject
-              key={node.id}
-              x={node.x - w / 2} y={node.y - h / 2}
-              width={w} height={h}
-              className="overflow-visible"
-            >
-              <div className="w-full h-full flex items-center justify-center">
-                <div
-                  className={cn(
-                    "w-full h-full rounded-[14px] border flex flex-col items-center justify-center text-white transition-transform duration-300",
-                    "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_2px_4px_0_rgba(0,0,0,0.15)]",
-                    c.buttonBg, c.buttonBorder,
-                    isActive && "scale-110"
-                  )}
-                >
-                  <node.icon className="w-5 h-5 mb-0.5" weight="fill" />
-                  <span className="text-[8px] font-mono font-bold tracking-wider select-none">{node.label}</span>
-                </div>
-              </div>
-            </foreignObject>
-          );
-        })}
-      </svg>
+      {NODES.map(({ label, icon: Icon, x, y }, i) => (
+        <div
+          key={label}
+          style={{ left: `${x}%`, top: `${y}%` }}
+          className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
+          <div
+            className={cn(
+              "flex size-12 items-center justify-center rounded-2xl border transition-all duration-500 sm:size-16",
+              i === tick
+                ? "border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-600/25"
+                : "border-border bg-card text-blue-500 shadow-md",
+            )}>
+            <Icon className="size-5 sm:size-6" />
+          </div>
+          <span className="absolute top-full mt-2.5 text-[10px] font-medium text-muted-foreground">{label}</span>
+        </div>
+      ))}
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Card2 – Live Collaborative Canvas
-   Real-time multiplayer cursors on the same graph
-   ───────────────────────────────────────────── */
+/* Live canvas: one connected flow with teammates working on it */
+const FLOW: { label: string; icon: LucideIcon; x: number }[] = [
+  { label: "Start", icon: Play, x: 18 },
+  { label: "Agent", icon: Brain, x: 50 },
+  { label: "End", icon: Flag, x: 82 },
+];
 
-const COLLABORATORS = [
-  { name: "Klein", color: "#22d3ee", path: [{ x: 20, y: 30 }, { x: 60, y: 55 }, { x: 40, y: 80 }, { x: 20, y: 30 }] },
-  { name: "Theo", color: "#3b82f6", path: [{ x: 80, y: 70 }, { x: 55, y: 40 }, { x: 85, y: 20 }, { x: 80, y: 70 }] },
-  { name: "Amanises", color: "#a78bfa", path: [{ x: 50, y: 15 }, { x: 25, y: 55 }, { x: 65, y: 65 }, { x: 50, y: 15 }] },
+// spots are [left %, top %] and each cursor moves between them
+const CURSORS = [
+  { name: "Klein", color: "#2563eb", spots: [[18, 58], [46, 60], [30, 26]] },
+  { name: "Theo", color: "#0891b2", spots: [[52, 26], [70, 58], [54, 62]] },
+  { name: "Amanises", color: "#1e40af", spots: [[68, 72], [16, 22], [66, 20]] },
 ];
 
 export function CollabCanvasCard() {
+  const { ref, tick } = useTick(3, 2200);
   return (
-    <div className="w-full h-full relative overflow-hidden bg-muted/30 rounded-xl">
-      <svg className="absolute inset-0 w-full h-full" aria-hidden>
-        <defs>
-          <pattern id="collab-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-            <circle cx="1.5" cy="1.5" r="0.75" fill="currentColor" className="text-border/60" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#collab-grid)" />
-      </svg>
-
-      {/* static workflow nodes in the background, dimmed */}
-      <div className="absolute inset-0 flex items-center justify-center gap-6 opacity-25">
-        {[Play, Brain, GitBranch].map((Icon, i) => (
-          <div key={i} className="w-9 h-9 rounded-[10px] border border-border bg-background flex items-center justify-center">
-            <Icon className="w-4 h-4 text-muted-foreground" weight="fill" />
-          </div>
-        ))}
-      </div>
-
-      {/* animated collaborator cursors */}
-      {COLLABORATORS.map((c, i) => (
-        <motion.div
+    <div ref={ref} className="relative h-full bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[16px_16px]">
+      <div className="absolute left-[18%] right-[18%] top-1/2 h-0.5 bg-linear-to-r from-blue-500 to-cyan-500" />
+      {FLOW.map(({ label, icon: Icon, x }, i) => (
+        <div
+          key={label}
+          style={{ left: `${x}%` }}
+          className={cn(
+            "absolute top-1/2 flex w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1.5 py-2.5 transition-shadow duration-500",
+            PANEL,
+            i === tick && "ring-2 ring-blue-500",
+          )}>
+          <Icon className="size-4 text-blue-500" />
+          <span className="text-[10px] font-medium">{label}</span>
+        </div>
+      ))}
+      {CURSORS.map((c) => (
+        <div
           key={c.name}
-          className="absolute flex flex-col items-start gap-0.5"
-          style={{ left: 0, top: 0 }}
-          animate={{
-            left: c.path.map((p) => `${p.x}%`),
-            top: c.path.map((p) => `${p.y}%`),
-          }}
-          transition={{
-            duration: 8 + i * 1.5,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" style={{ color: c.color }}>
-            <path d="M2 1 L2 14 L5.5 10.8 L7.8 15 L9.6 14 L7.3 9.8 L12 9.8 Z" fill="currentColor" />
+          style={{ left: `${c.spots[tick][0]}%`, top: `${c.spots[tick][1]}%` }}
+          className="absolute transition-all duration-1000 ease-in-out motion-reduce:transition-none">
+          <svg viewBox="0 0 16 16" className="size-4 drop-shadow-sm" style={{ fill: c.color }}>
+            <path d="M2 1v13l3.5-3.2L7.8 15l1.8-1-2.3-4.2H12z" />
           </svg>
           <span
-            className="text-[8px] font-mono font-semibold px-1.5 py-0.5 rounded-md text-white whitespace-nowrap shadow-sm"
             style={{ backgroundColor: c.color }}
-          >
+            className="ml-3 block whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium text-white shadow-md">
             {c.name}
           </span>
-        </motion.div>
-      ))}
-
-      <div className="absolute bottom-2 left-2 flex items-center gap-1.5">
-        <div className="relative flex items-center justify-center w-2 h-2">
-          <motion.div
-            className="absolute inset-0 rounded-full bg-cyan-400/40"
-            animate={{ scale: [1, 2.5, 1], opacity: [0.5, 0, 0.5] }}
-            transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-          />
-          <div className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
         </div>
-        <span className="text-[8px] font-mono text-muted-foreground font-medium tracking-wide">3 editing now</span>
-      </div>
+      ))}
+      <span className="absolute bottom-3 left-4 flex items-center gap-2 text-[11px] text-muted-foreground">
+        <span className="size-1.5 rounded-full bg-cyan-500" />3 editing now
+      </span>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Card3 – Test-in-Canvas Chat
-   Live streamed test panel with visible tool calls
-   ───────────────────────────────────────────── */
-
-type ChatTurn =
-  | { role: "user"; text: string }
-  | { role: "tool"; text: string }
-  | { role: "assistant"; text: string };
-
-const CHAT_SCRIPT: ChatTurn[] = [
-  { role: "user", text: "Where's my order #4021?" },
-  { role: "tool", text: "http_request → orders/4021" },
-  { role: "assistant", text: "Shipped yesterday, arriving Thursday." },
-];
-
+/* Test chat */
 export function TestChatCard() {
-  const [visibleCount, setVisibleCount] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setVisibleCount((prev) => (prev >= CHAT_SCRIPT.length ? 0 : prev + 1));
-    }, 1400);
-    return () => clearInterval(interval);
-  }, []);
+  const { ref, tick, reduce } = useTick(5, 1400);
+  const shown = reduce ? 3 : tick;
+  const step = (i: number) =>
+    cn("transition-opacity duration-500", shown > i ? "opacity-100" : "opacity-0");
 
   return (
-    <div className="w-full h-full flex flex-col justify-end gap-2 p-3 bg-muted/20 rounded-xl">
-      <AnimatePresence mode="popLayout">
-        {CHAT_SCRIPT.slice(0, visibleCount).map((turn, i) => {
-          if (turn.role === "tool") {
-            return (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                className="self-start flex items-center gap-1.5 rounded-lg border border-border/50 bg-background/80 px-2 py-1"
-              >
-                <TerminalWindow className="w-3 h-3 text-cyan-500" weight="fill" />
-                <span className="text-[8px] font-mono text-muted-foreground">{turn.text}</span>
-              </motion.div>
-            );
-          }
-          const isUser = turn.role === "user";
-          return (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className={cn(
-                "max-w-[80%] rounded-2xl px-3 py-1.5 text-[10px] leading-snug",
-                isUser
-                  ? "self-end bg-linear-to-b from-blue-500 to-cyan-500 text-white"
-                  : "self-start bg-background border border-border text-foreground"
-              )}
-            >
-              {turn.text}
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
-
-      {visibleCount < CHAT_SCRIPT.length && (
-        <div className="self-start flex items-center gap-1.5 text-muted-foreground/60 pl-1">
-          <CircleNotch className="w-3 h-3 animate-spin" />
-          <span className="text-[8px] font-mono">running workflow…</span>
-        </div>
-      )}
+    <div ref={ref} className={cn("absolute inset-x-5 inset-y-6 flex flex-col justify-center gap-3 px-4 text-xs", PANEL)}>
+      <p className="border-b border-border pb-2 font-medium">Test panel</p>
+      <p className={cn("self-end rounded-2xl bg-blue-600 px-3.5 py-2 text-white", step(0))}>
+        Where&apos;s my order #4021?
+      </p>
+      <p className={cn("flex items-center gap-2 self-start font-mono text-[10px] text-muted-foreground", step(1))}>
+        <SquareTerminal className="size-3.5 text-blue-500" />
+        http_request → orders/4021
+      </p>
+      <p className={cn("self-start rounded-2xl border border-border px-3.5 py-2", step(2))}>
+        Shipped yesterday, arriving Thursday.
+      </p>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Card4 – Tenant Isolation
-   Every workspace scoped to its org, fails closed
-   ───────────────────────────────────────────── */
-
-const ORGS = [
-  { name: "Org A", color: "text-cyan-500", ring: "border-cyan-500/50", bg: "bg-cyan-500/10" },
-  { name: "Org B", color: "text-blue-500", ring: "border-blue-500/50", bg: "bg-blue-500/10" },
-  { name: "Org C", color: "text-violet-500", ring: "border-violet-500/50", bg: "bg-violet-500/10" },
-];
-
+/* Tenant isolation */
 export function TenantIsolationCard() {
   return (
-    <div className="w-full h-full flex flex-col justify-between gap-3 p-3">
-      <div className="grid grid-cols-3 gap-3 flex-1">
-        {ORGS.map((org, i) => (
-          <div
-            key={org.name}
-            className={cn(
-              "relative rounded-xl border-2 border-dashed flex flex-col items-center justify-center gap-2 p-2",
-              org.ring, org.bg
-            )}
-          >
-            <ShieldCheck className={cn("w-5 h-5", org.color)} weight="fill" />
-            <span className="text-[9px] font-mono font-semibold text-foreground">{org.name}</span>
-            <div className="flex gap-1">
-              {[0, 1].map((j) => (
-                <motion.div
-                  key={j}
-                  className={cn("w-2 h-2 rounded-full", org.color.replace("text-", "bg-"))}
-                  animate={{ opacity: [0.3, 1, 0.3] }}
-                  transition={{ duration: 1.6, repeat: Infinity, delay: i * 0.3 + j * 0.4, ease: "easeInOut" }}
-                />
-              ))}
-            </div>
+    <div className="flex h-full flex-col justify-center gap-4 px-5">
+      <div className="grid grid-cols-3 gap-3">
+        {["Org A", "Org B", "Org C"].map((org) => (
+          <div key={org} className="flex flex-col items-center gap-3 rounded-2xl border border-blue-500/30 bg-card py-8 shadow-md">
+            <ShieldCheck className="size-6 text-blue-500" />
+            <span className="text-xs font-medium">{org}</span>
           </div>
         ))}
       </div>
-      <div className="flex items-center gap-1.5 justify-center border-t border-border/40 pt-2">
-        <ShieldCheck className="w-3 h-3 text-muted-foreground" />
-        <span className="text-[8px] font-mono text-muted-foreground tracking-wide">
-          scoped at the database layer · fails closed
-        </span>
-      </div>
+      <p className="text-center text-[11px] text-muted-foreground">
+        Scoped at the database layer, fails closed
+      </p>
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Card5 – RAG Retrieval
-   Semantic search across your chatbot's sources
-   (swap namespace names + hit counts for your real ones)
-   ───────────────────────────────────────────── */
-
-const NS_ICONS: Record<string, React.ElementType> = {
-  codebase: Code,
-  docs: FileText,
-  slack: SlackLogo,
-  notion: NotionLogo,
-};
-
-const NS_COLORS: Record<string, { bar: string; dot: string; badge: string; buttonBg: string; buttonBorder: string }> = {
-  codebase: { bar: "from-blue-500 to-blue-400", dot: "bg-blue-500", badge: "bg-blue-500/15 text-blue-400", buttonBg: "bg-linear-to-b from-blue-400 to-blue-600", buttonBorder: "border-blue-600" },
-  docs: { bar: "from-cyan-500 to-cyan-400", dot: "bg-cyan-500", badge: "bg-cyan-500/15 text-cyan-400", buttonBg: "bg-linear-to-b from-cyan-400 to-cyan-600", buttonBorder: "border-cyan-600" },
-  slack: { bar: "from-blue-400 to-cyan-400", dot: "bg-cyan-400", badge: "bg-cyan-500/15 text-cyan-300", buttonBg: "bg-linear-to-b from-blue-400 to-cyan-500", buttonBorder: "border-cyan-600" },
-  notion: { bar: "from-amber-500 to-amber-400", dot: "bg-amber-500", badge: "bg-amber-500/15 text-amber-400", buttonBg: "bg-linear-to-b from-amber-400 to-amber-600", buttonBorder: "border-amber-600" },
-};
-
-const RETRIEVAL_QUERIES = [
-  { ns: "docs", q: "refund policy — 30 day window", t: "0.3s" },
-  { ns: "codebase", q: "checkout flow error handling", t: "1.1s" },
-  { ns: "slack", q: "#support pricing question thread", t: "2.4s" },
-  { ns: "notion", q: "onboarding FAQ — page 2", t: "3.9s" },
+/* RAG retrieval */
+const SOURCES = [
+  { name: "docs", hits: 218, width: "w-[72%]", query: "refund policy — 30 day window" },
+  { name: "codebase", hits: 96, width: "w-[34%]", query: "checkout flow error handling" },
+  { name: "slack", hits: 61, width: "w-[22%]", query: "#support pricing question thread" },
+  { name: "notion", hits: 40, width: "w-[15%]", query: "onboarding FAQ — page 2" },
 ];
 
 export function RagRetrievalCard() {
-  const namespaces = [
-    { name: "docs", hits: 218, fill: 72 },
-    { name: "codebase", hits: 96, fill: 34 },
-    { name: "slack", hits: 61, fill: 22 },
-    { name: "notion", hits: 40, fill: 15 },
-  ];
-
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const interval = setInterval(() => setTick((p) => (p + 1) % RETRIEVAL_QUERIES.length), 2000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const activeNs = RETRIEVAL_QUERIES[tick].ns;
-  const recentQueries = [0, 1, 2, 3].map(
-    (offset) => RETRIEVAL_QUERIES[(tick - offset + RETRIEVAL_QUERIES.length) % RETRIEVAL_QUERIES.length]
-  );
-
+  const { ref, tick } = useTick(SOURCES.length, 2000);
   return (
-    <div className="w-full h-full flex gap-5 py-2 px-3">
-      <div className="flex-1 flex flex-col gap-0 min-w-0 pr-2">
-        <p className="text-[8px] font-mono uppercase tracking-widest text-muted-foreground mb-3">Sources</p>
-        <div className="flex flex-col gap-3 flex-1">
-          {namespaces.map((ns, i) => {
-            const c = NS_COLORS[ns.name];
-            const isActive = ns.name === activeNs;
-            const Icon = (NS_ICONS[ns.name] || Database) as React.ComponentType<{ size?: number; weight?: string; className?: string }>;
-            return (
-              <div key={ns.name} className="flex items-center gap-3 group relative">
-                <div
-                  className={cn(
-                    "relative flex shrink-0 items-center justify-center w-8 h-8 rounded-[10px] border transition-all duration-500",
-                    isActive
-                      ? `shadow-[inset_0_1px_0_0_rgba(255,255,255,0.4),0_2px_4px_0_rgba(0,0,0,0.1)] text-white ${c.buttonBg} ${c.buttonBorder} scale-105`
-                      : "bg-background border-border/50 text-muted-foreground shadow-sm"
-                  )}
-                >
-                  <Icon size={14} weight={isActive ? "fill" : "regular"} className="relative z-10" />
-                </div>
-                <span className={cn("text-[9px] font-mono w-14 shrink-0 transition-colors duration-400", isActive ? "text-foreground font-semibold" : "text-muted-foreground")}>
-                  {ns.name}
-                </span>
-                <div className="flex-1 h-1.5 bg-muted/30 rounded-full overflow-hidden relative shadow-inner">
-                  <motion.div
-                    className={cn("absolute left-0 top-0 bottom-0 rounded-full bg-linear-to-r", c.bar)}
-                    initial={{ width: "0%" }}
-                    animate={{ width: `${ns.fill}%`, opacity: isActive ? 1 : 0.3 }}
-                    transition={{ width: { duration: 1.2, delay: i * 0.1, type: "spring", bounce: 0.2 }, opacity: { duration: 0.4 } }}
-                  />
-                </div>
-                <span className={cn("text-[9px] font-mono font-medium w-8 text-right", isActive ? "text-foreground" : "text-muted-foreground")}>
-                  {ns.hits}
-                </span>
-              </div>
-            );
-          })}
+    <div ref={ref} className={cn("absolute inset-x-6 inset-y-6 flex flex-col justify-center gap-4 px-5", PANEL)}>
+      <p className="border-b border-border pb-2 text-xs font-medium">Sources</p>
+      {SOURCES.map((s, i) => (
+        <div key={s.name} className={cn("flex items-center gap-3 text-xs transition-opacity duration-500", i !== tick && "opacity-40")}>
+          <span className="w-16 shrink-0 font-medium">{s.name}</span>
+          <div className="h-1.5 w-20 shrink-0 rounded-full bg-muted">
+            <div className={cn("h-full rounded-full bg-linear-to-r from-blue-500 to-cyan-500", s.width)} />
+          </div>
+          <span className="w-8 shrink-0 tabular-nums text-muted-foreground">{s.hits}</span>
+          <span className="hidden truncate text-muted-foreground sm:block">{s.query}</span>
         </div>
-      </div>
-
-      <div className="w-px bg-border/30 self-stretch shrink-0" />
-
-      <div className="w-40 shrink-0 flex flex-col gap-0">
-        <p className="text-[8px] font-mono uppercase tracking-widest text-muted-foreground mb-2.5">Retrieval Log</p>
-        <div className="flex flex-col gap-1.5 flex-1 overflow-hidden">
-          {recentQueries.map((q, qi) => {
-            const c = NS_COLORS[q.ns];
-            return (
-              <motion.div
-                key={`${q.ns}-${q.q}-${qi}`}
-                className="rounded-xl border border-border/40 bg-muted/20 px-2.5 py-2"
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: qi === 0 ? 1 : qi === 1 ? 0.8 : qi === 2 ? 0.5 : 0.25, y: 0 }}
-                transition={{ type: "spring", stiffness: 500, damping: 35, delay: qi * 0.05 }}
-              >
-                <div className="flex items-center gap-1 mb-1">
-                  <span className={cn("text-[6.5px] font-mono font-semibold uppercase px-1.5 py-0.5 rounded-md", c.badge)}>{q.ns}</span>
-                  <span className="text-[7px] font-mono text-muted-foreground/50 ml-auto tabular-nums">{q.t}</span>
-                </div>
-                <p className="text-[8px] text-foreground/75 leading-tight font-mono truncate">{q.q}</p>
-              </motion.div>
-            );
-          })}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
 
-/* ─────────────────────────────────────────────
-   Main Section — Features
-───────────────────────────────────────────── */
 const CARDS = [
-  {
-    title: "Live Collaborative Canvas",
-    description: "Everyone on the team edits the same workflow, live — cursors and all.",
-    visual: <CollabCanvasCard />,
-    colSpan: "lg:col-span-1",
-    height: "h-[260px]",
-  },
-  {
-    title: "Agent Workflow Graph",
-    description: "Start, Agent, Condition, HTTP Request, End — every run is one of these nodes.",
-    visual: <WorkflowNodesCard />,
-    colSpan: "lg:col-span-1",
-    height: "h-[260px]",
-  },
-  {
-    title: "Test-in-Canvas Chat",
-    description: "Chat with the workflow directly on the canvas, tool calls visible inline.",
-    visual: <TestChatCard />,
-    colSpan: "lg:col-span-1",
-    height: "h-[260px]",
-  },
-  {
-    title: "Tenant Isolation",
-    description: "Every workspace is scoped to its org at the database layer, and fails closed.",
-    visual: <TenantIsolationCard />,
-    colSpan: "lg:col-span-2",
-    height: "h-[260px]",
-  },
-  {
-    title: "RAG Retrieval",
-    description: "Semantic search across docs, code, and chat history for grounded answers.",
-    visual: <RagRetrievalCard />,
-    colSpan: "lg:col-span-1",
-    height: "h-[260px]",
-  },
+  { title: "Agent Workflow Graph", description: "Start, Agent, Condition, HTTP Request, End — every run is one of these nodes.", visual: <WorkflowNodesCard />, span: "lg:col-span-3" },
+  { title: "RAG Retrieval", description: "Semantic search across docs, code, and chat history for grounded answers.", visual: <RagRetrievalCard />, span: "lg:col-span-3" },
+  { title: "Live Collaborative Canvas", description: "Everyone on the team edits the same workflow, live — cursors and all.", visual: <CollabCanvasCard />, span: "lg:col-span-2" },
+  { title: "Test-in-Canvas Chat", description: "Chat with the workflow directly on the canvas, tool calls visible inline.", visual: <TestChatCard />, span: "lg:col-span-2" },
+  { title: "Tenant Isolation", description: "Every workspace is scoped to its org at the database layer, and fails closed.", visual: <TenantIsolationCard />, span: "lg:col-span-2" },
 ];
 
-export interface FeaturesSectionProps {
-  className?: string;
-}
-
-export function FeaturesSection({ className }: FeaturesSectionProps) {
+export function FeaturesSection({ className }: { className?: string }) {
   return (
-    <section id="features" className={cn("w-full max-w-5/6 mx-auto p-4 sm:p-6 md:p-8", className)}>
-      <div className="flex flex-col items-center text-center gap-3 mb-8 sm:mb-10">
-        
-        <h2 className="tracking-tighter uppercase text-3xl sm:text-4xl md:text-5xl font-bold">
+    <section id="features" className={cn("mx-auto w-full max-w-6xl px-6 py-20 md:py-28", className)}>
+      <header className="mb-12 text-center">
+        <h2 className="my-4 text-4xl font-bold uppercase tracking-tighter md:text-5xl">
           Built-In{" "}
-          <span className="italic bg-clip-text pr-1 text-transparent bg-linear-to-r from-blue-500 to-cyan-500">
+          <span className="bg-linear-to-r from-blue-500 to-cyan-500 bg-clip-text pr-1 italic text-transparent">
             Features
           </span>
         </h2>
-        <p className="text-muted-foreground text-sm sm:text-base max-w-xl">
-          Real features from real projects multi-tenant workspaces, live collaborative
-          canvases, and semantic retrieval, shipped and running today.
+        <p className="mx-auto max-w-xl text-muted-foreground">
+          Real features from real projects: multi-tenant workspaces, live
+          collaborative canvases, and semantic retrieval, shipped and running today.
         </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {CARDS.map((card, idx) => (
-          <FeatCard
-            key={idx}
-            title={card.title}
-            description={card.description}
-            className={cn(card.colSpan, card.height)}
-          >
+      </header>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-6">
+        {CARDS.map((card) => (
+          <FeatCard key={card.title} title={card.title} description={card.description} className={card.span}>
             {card.visual}
           </FeatCard>
         ))}
