@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FaGithub, FaLinkedinIn, FaInstagram, FaWhatsapp, FaBluesky, FaXTwitter } from "react-icons/fa6";
+import SmokeWindFooter from "./smoke";
 import Logo from "./logo";
 
 const navLinks = [
@@ -30,8 +31,8 @@ const socialLinks = [
     icon: FaXTwitter,
     label: "X",
     href: "https://x.com/VioCodes_",
-    idle: "text-white bg-black border-black dark:bg-black dark:text-white dark:border-white/30",
-    hover: "hover:bg-transparent hover:text-foreground hover:border-foreground/30 dark:hover:text-black dark:hover:bg-white/80  dark:hover:border-white/30",
+    idle: "text-white bg-black border-black dark:border-white/30",
+    hover: "hover:bg-transparent hover:text-black dark:hover:bg-white/80",
   },
   {
     icon: FaInstagram,
@@ -56,85 +57,69 @@ const socialLinks = [
   },
 ];
 
-const heading = "mb-5 text-sm font-semibold text-foreground";
-const linkStyle = "text-sm text-muted-foreground transition-colors hover:text-foreground";
+const heading = "border-primary mb-4 -ml-5 border-l-2 pl-5 text-sm font-semibold uppercase tracking-wider";
 
 export default function FooterStandard() {
   return (
-    <footer className="relative mt-20 w-full overflow-hidden border-t border-border px-6">
-      <div className="mx-auto max-w-6xl">
-        <div className="grid gap-12 py-16 md:grid-cols-[2fr_1fr_1.5fr]">
-          <div className="space-y-6">
-            <Logo />
-            <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Building thoughtful digital experiences with clean code and sharp design.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {socialLinks.map(({ icon: Icon, label, href, idle, hover }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  className={`inline-flex size-9 items-center justify-center rounded-lg border transition-all duration-200 hover:scale-110 ${idle} ${hover}`}>
-                  <Icon className="size-3.75" />
-                </a>
-              ))}
-            </div>
+    <SmokeWindFooter className="mt-20">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 pb-12 md:grid-cols-2 lg:grid-cols-5">
+        <div className="space-y-5 lg:col-span-2">
+          <Logo />
+          <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
+            Building thoughtful digital experiences with clean code and sharp design.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {socialLinks.map(({ icon: Icon, label, href, idle, hover }) => (
+              <a
+                key={label}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={label}
+                className={`inline-flex size-9 items-center justify-center rounded-lg border transition-all duration-200 hover:scale-110 ${idle} ${hover}`}>
+                <Icon className="size-3.75" />
+              </a>
+            ))}
           </div>
+        </div>
 
-          <nav aria-label="Footer">
+        <div className="grid w-full grid-cols-2 items-start gap-8 sm:px-5 lg:col-span-3">
+          <div>
             <h3 className={heading}>Navigation</h3>
             <ul className="space-y-3">
               {navLinks.map(({ name, href }) => (
                 <li key={name}>
-                  <Link href={href} className={linkStyle}>
+                  <Link
+                    href={href}
+                    className="bg-linear-to-r from-blue-500 to-cyan-500 bg-clip-text text-sm text-muted-foreground transition-colors hover:text-transparent">
                     {name}
                   </Link>
                 </li>
               ))}
             </ul>
-          </nav>
+          </div>
 
           <div>
-            <h3 className={heading}>Have a project in mind?</h3>
-            <p className="mb-6 max-w-xs text-sm leading-relaxed text-muted-foreground">
-              Tell me what you need and let’s build something great together.
+            <h3 className={heading}>Connect</h3>
+            <p className="mb-5 text-sm leading-relaxed text-muted-foreground">
+              Have a project in mind? Let’s build something great together.
             </p>
             <Link
               href="/contact"
-              className="inline-flex rounded-full bg-linear-to-r from-blue-500 to-cyan-500 px-6 py-3 text-sm font-semibold text-white transition-opacity hover:opacity-85">
-              Get in touch
+              className="inline-flex items-center rounded-lg bg-linear-to-br from-blue-500 to-cyan-500 px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-85">
+              Get in touch →
             </Link>
           </div>
         </div>
-
-        <div className="flex flex-col justify-between gap-2 border-t border-border py-6 text-xs text-muted-foreground sm:flex-row">
-          <p>© 2026 UNAIN All rights reserved.</p>
-          <p>Designed and built by Unain</p>
-        </div>
-
-        {/* large name in the background, always fits the width */}
-        <svg aria-hidden viewBox="0 0 1000 150" className="pointer-events-none w-full select-none">
-          <defs>
-            <linearGradient id="footer-name" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#06b6d4" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <text
-            x="500"
-            y="140"
-            textAnchor="middle"
-            textLength="700"
-            lengthAdjust="spacingAndGlyphs"
-            fill="url(#footer-name)"
-            className="text-[170px] font-bold uppercase tracking-tighter">
-            Unain
-          </text>
-        </svg>
       </div>
-    </footer>
+
+      <div className="mx-auto h-px w-full max-w-6xl shrink-0 bg-linear-to-r from-transparent via-slate-500 to-transparent" />
+      <div className="mx-auto flex w-full max-w-6xl flex-col justify-between gap-2 py-4 text-xs text-muted-foreground sm:flex-row md:text-sm">
+        <p>© 2026 Unain. All rights reserved.</p>
+        <p>
+          Designed and built by <span className="font-semibold italic text-foreground">Unain</span>
+        </p>
+      </div>
+    </SmokeWindFooter>
   );
 }
